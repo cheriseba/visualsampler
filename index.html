@@ -3,12 +3,27 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>p5.js Projekt</title>
+    <title>Visualsampler</title>
+    <link rel="stylesheet" href="style.css">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
     <script src="https://unpkg.com/ml5@0.20.0-alpha.4/dist/ml5.min.js"></script>
     <script src="https://unpkg.com/tone@15.0.4/build/Tone.js"></script>
-    <script src="sketch.js"></script> <!-- Dein p5.js Code -->
+    <script src="visuals.js"></script>
+    <script src="sketch.js"></script>
 </head>
 <body>
+    <main id="sampler-stage" aria-label="Gestengesteuerter Visualsampler"></main>
+    <section id="sampler-start" aria-labelledby="sampler-heading">
+        <h1 id="sampler-heading">Visualsampler</h1>
+        <p>Zwei offene Hände im selben Feld: Ton an.<br>Eine Faust im Klangfeld: Ton aus.</p>
+        <p>Kamera und Ton werden erst nach deinem Klick gestartet.</p>
+        <button id="sampler-camera" type="button" disabled>Kamera + Ton starten</button>
+        <button id="sampler-demo" type="button" disabled>Ohne Kamera spielen</button>
+    </section>
+    <p id="sampler-status" role="status">Handerkennung wird geladen …</p>
+    <details id="sampler-controls">
+        <summary>Klangbuttons · ohne Gesten bedienen</summary>
+        <div id="sampler-pads" role="group" aria-label="Klänge ein- und ausschalten"></div>
+    </details>
 </body>
 </html>

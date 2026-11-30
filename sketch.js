@@ -1,11 +1,8 @@
 /*---------------------------------------------------------------------------------
 VARIABLEN
 ---------------------------------------------------------------------------------*/
-console.clear();
-
 let START = false;
 let SOUND_START = false;
-let tutorialActive = true;
 
 let video;
 const videoW = 640;
@@ -23,7 +20,6 @@ let instruments;
 let currentPatternIndex = 0;
 
 let isHandOpen = false;
-let realTwoHands = false;
 const DISTANCE_THRESHOLD = 50;
 
 const instrumentNames = [
@@ -51,6 +47,18 @@ let actionBlocked = Array(numCols * numRows).fill(false);
 let filter;
 
 let visualStates = createInitialVisualStates();
+let sessionActive = false;
+let sessionVersion = 0;
+let cameraStream;
+let detectingHands = false;
+let handModelReady = false;
+const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
+
+function samplerStatus(message, error = false) {
+  const status = document.getElementById("sampler-status");
+  status.textContent = message;
+  status.dataset.error = String(error);
+}
 
 function createInitialVisualStates() {
   return {
@@ -96,113 +104,7 @@ function updateVisualStates() {
 
 function drawInstrumentAnimations() {
   updateVisualStates();
-
-  const centerX = video.width / 2;
-  const centerY = video.height / 2;
-  const beatTime = getBeatTime();
-
-  push();
-  translate(centerX, centerY);
-
-  const kickIntensity = visualStates.kick.intensity;
-  if (kickIntensity > 0.01) {
-    const pulse = (sin(TWO_PI * beatTime) + 1) * 0.5;
-    const size = 80 + 120 * pulse * kickIntensity;
-    noStroke();
-    fill(90, 255, 120, 80 * kickIntensity);
-    ellipse(0, 0, size, size);
-  }
-
-  const kickDropIntensity = visualStates.kickDrop.intensity;
-  if (kickDropIntensity > 0.01) {
-    const pulse = (sin(TWO_PI * beatTime * 2) + 1) * 0.5;
-    noStroke();
-    fill(120, 220, 255, 60 * kickDropIntensity);
-    ellipse(0, 30 + 20 * pulse, 220 + 120 * pulse, 70 + 20 * pulse);
-  }
-
-  const tomIntensity = visualStates.tom.intensity;
-  if (tomIntensity > 0.01) {
-    const pulse = (sin(TWO_PI * beatTime * 2) + 1) * 0.5;
-    noFill();
-    stroke(255, 180, 120, 120 * tomIntensity);
-    strokeWeight(2);
-    ellipse(0, 0, 120 + 80 * pulse, 120 + 80 * pulse);
-    ellipse(0, 0, 180 + 80 * pulse, 180 + 80 * pulse);
-  }
-
-  const snareIntensity = visualStates.snare.intensity;
-  if (snareIntensity > 0.01) {
-    const burst = (sin(TWO_PI * beatTime * 4) + 1) * 0.5;
-    stroke(255, 255, 255, 180 * snareIntensity * burst);
-    strokeWeight(2);
-    for (let i = 0; i < 10; i++) {
-      const angle = (TWO_PI / 10) * i;
-      const inner = 20;
-      const outer = 80 + 30 * burst;
-      line(cos(angle) * inner, sin(angle) * inner, cos(angle) * outer, sin(angle) * outer);
-    }
-  }
-
-  const leadIntensity = visualStates.lead.intensity;
-  if (leadIntensity > 0.01) {
-    push();
-    rotate(TWO_PI * beatTime * 0.2);
-    noFill();
-    stroke(170, 130, 255, 160 * leadIntensity);
-    strokeWeight(3);
-    beginShape();
-    for (let i = 0; i < 6; i++) {
-      const angle = (TWO_PI / 6) * i;
-      vertex(cos(angle) * 110, sin(angle) * 110);
-    }
-    endShape(CLOSE);
-    pop();
-  }
-
-  const closedHatIntensity = visualStates.closedHat.intensity;
-  if (closedHatIntensity > 0.01) {
-    const gate = sin(TWO_PI * beatTime * 4) > 0 ? 1 : 0.2;
-    stroke(255, 240, 120, 160 * closedHatIntensity * gate);
-    strokeWeight(2);
-    noFill();
-    arc(0, 0, 210, 210, -PI / 3, PI / 3);
-  }
-
-  const openHatIntensity = visualStates.openHat.intensity;
-  if (openHatIntensity > 0.01) {
-    const pulse = (sin(TWO_PI * beatTime) + 1) * 0.5;
-    stroke(130, 240, 255, 140 * openHatIntensity);
-    strokeWeight(2);
-    noFill();
-    arc(0, 0, 280 + 40 * pulse, 280 + 40 * pulse, PI * 0.7, PI * 1.3);
-  }
-
-  const bongoIntensity = visualStates.bongo.intensity;
-  if (bongoIntensity > 0.01) {
-    const leftOn = sin(TWO_PI * beatTime * 2) > 0 ? 1 : 0.4;
-    const rightOn = leftOn === 1 ? 0.4 : 1;
-    noStroke();
-    fill(255, 170, 90, 140 * bongoIntensity * leftOn);
-    ellipse(-90, 0, 45, 45);
-    fill(255, 170, 90, 140 * bongoIntensity * rightOn);
-    ellipse(90, 0, 45, 45);
-  }
-
-  const fillIntensity = visualStates.fill.intensity;
-  if (fillIntensity > 0.01) {
-    noStroke();
-    fill(255, 120, 200, 160 * fillIntensity);
-    for (let i = 0; i < 6; i++) {
-      const angle = TWO_PI * beatTime * 0.8 + i * (TWO_PI / 6);
-      const radius = 40 + i * 18;
-      const size = 8 + i * 2;
-      rectMode(CENTER);
-      rect(cos(angle) * radius, sin(angle) * radius, size, size);
-    }
-  }
-
-  pop();
+  window.drawSamplerVisuals(drawingContext, visualStates, getBeatTime(), videoW, videoH, reducedMotion.matches);
 }
 
 async function unlockAudio() {
@@ -217,7 +119,8 @@ async function unlockAudio() {
     return true;
   } catch (error) {
     START = false;
-    return false;
+    console.error("Audio konnte nicht gestartet werden:", error);
+    throw error;
   }
 }
 
@@ -231,6 +134,10 @@ function preload() {
   handpose = ml5.handPose({
     flipHorizontal: true,
     maxHands: 4,
+  }, () => {
+    handModelReady = true;
+    document.getElementById("sampler-camera").disabled = false;
+    samplerStatus("Bereit. Kamera + Ton starten oder ohne Kamera spielen.");
   });
 }
 
@@ -241,103 +148,155 @@ function gotHands(results) {
 
 //Initialisierung
 function setup() {
-  createCanvas(windowWidth, windowHeight);
-
-  video = createCapture(VIDEO, { flipped: true });
-  video.size(videoW, videoH);
-  video.hide();
-
-  handpose.detectStart(video, gotHands);
-
-  setupInstruments();
-
-  unlockAudio();
+  const stage = document.getElementById("sampler-stage");
+  createCanvas(stage.clientWidth, stage.clientHeight).parent(stage);
+  pixelDensity(Math.min(window.devicePixelRatio || 1, 2));
+  rectMode(CENTER);
+  document.getElementById("sampler-demo").disabled = false;
+  document.getElementById("sampler-camera").addEventListener("click", () => { void startSampler(true); });
+  document.getElementById("sampler-demo").addEventListener("click", () => { void startSampler(false); });
+  const pads = document.getElementById("sampler-pads");
+  instrumentNames.forEach((name, index) => {
+    if (!name) return;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = name;
+    button.dataset.instrument = index;
+    button.disabled = true;
+    if (index !== 7) button.setAttribute("aria-pressed", "false");
+    button.addEventListener("click", () => {
+      if (backgroundColors[index] === GREEN || index === 7) handleStopInstrument(index);
+      else { actionBlocked[index] = false; handleStartInstrument(index); }
+      updateSamplerPads();
+    });
+    pads.append(button);
+  });
+  noLoop();
+  new ResizeObserver(windowResized).observe(stage);
 }
+
+async function startSampler(useCamera) {
+  const version = ++sessionVersion;
+  const startButtons = [...document.querySelectorAll("#sampler-start button")];
+  startButtons.forEach((button) => { button.disabled = true; });
+  samplerStatus(useCamera ? "Kamera wird angefragt …" : "Klänge werden geladen …");
+  try {
+    await unlockAudio();
+    if (version !== sessionVersion) return;
+    if (!instruments) setupInstruments();
+    await Tone.loaded();
+    if (version !== sessionVersion) return;
+    if (useCamera) {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: videoW, height: videoH } });
+      if (version !== sessionVersion) { stream.getTracks().forEach((track) => track.stop()); return; }
+      cameraStream = stream;
+      video = createVideo([]);
+      video.size(videoW, videoH);
+      video.elt.muted = true;
+      video.elt.playsInline = true;
+      video.elt.srcObject = stream;
+      video.hide();
+      await video.elt.play();
+      if (version !== sessionVersion) return;
+      handpose.detectStart(video, gotHands);
+      detectingHands = true;
+    }
+    sessionActive = true;
+    Tone.Destination.mute = false;
+    Tone.Transport.start();
+    document.getElementById("sampler-start").hidden = true;
+    document.querySelectorAll("[data-instrument]").forEach((button) => { button.disabled = false; });
+    samplerStatus(useCamera ? "2 offene Hände: an · 1 Faust: aus · im selben Klangfeld." : "Ohne Kamera: Klangbuttons unten öffnen und Loops kombinieren.");
+    loop();
+  } catch (error) {
+    if (version !== sessionVersion) return;
+    stopSampler();
+    console.error("Visualsampler konnte nicht starten:", error);
+    samplerStatus(useCamera
+      ? "Kamera oder Audio nicht verfügbar. Berechtigung prüfen oder ohne Kamera spielen."
+      : "Audio oder Samples konnten nicht geladen werden. Bitte erneut versuchen.", true);
+  } finally {
+    if (version === sessionVersion || !sessionActive) {
+      document.getElementById("sampler-demo").disabled = false;
+      document.getElementById("sampler-camera").disabled = !handModelReady;
+    }
+  }
+}
+
+function updateSamplerPads() {
+  document.querySelectorAll("[data-instrument][aria-pressed]").forEach((button) => {
+    button.setAttribute("aria-pressed", String(backgroundColors[Number(button.dataset.instrument)] === GREEN));
+  });
+}
+
+function stopSampler() {
+  sessionVersion++;
+  sessionActive = false;
+  hands = [];
+  if (detectingHands) handpose.detectStop();
+  detectingHands = false;
+  cameraStream?.getTracks().forEach((track) => track.stop());
+  cameraStream = null;
+  video?.remove();
+  video = null;
+  if (instruments) stopAllInstruments();
+  Tone.Destination.mute = true;
+  Tone.Transport.stop();
+  noLoop();
+  document.getElementById("sampler-start").hidden = false;
+  document.querySelectorAll("[data-instrument]").forEach((button) => { button.disabled = true; });
+  updateSamplerPads();
+  samplerStatus("Pausiert. Kamera und Ton sind aus. Zum Weiterspielen neu starten.");
+}
+
+window.addEventListener("pagehide", stopSampler);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopSampler(); });
+window.addEventListener("error", () => samplerStatus("Das Programm konnte nicht vollständig geladen werden. Bitte neu laden oder separat öffnen.", true));
+window.addEventListener("unhandledrejection", () => samplerStatus("Ein benötigter Dienst ist nicht verfügbar. Bitte neu laden oder separat öffnen.", true));
 
 //Hauptschleife
 function draw() {
-  background(0);
-  scale(width / video.width, height / video.height);
-  tint(255, 55);
-  image(video, 0, 0, video.width, video.height);
-  noTint();
-
-  if (tutorialActive) {
-    drawTutorialOverlay();
-    return;
+  background(8, 11, 27);
+  scale(width / videoW, height / videoH);
+  if (video && sessionActive) {
+    push();
+    translate(videoW, 0);
+    scale(-1, 1);
+    tint(255, 55);
+    image(video, 0, 0, videoW, videoH);
+    noTint();
+    pop();
   }
-
+  if (!sessionActive) return;
   drawHands();
   drawInstrumentAnimations();
   drawGrid();
 
   if (!START) {
     fill(0, 0, 0, 170);
-    rect(video.width / 2, 30, video.width * 0.8, 40);
+    rect(videoW / 2, 30, videoW * 0.8, 40);
     fill(255);
     text(
       "Hinweis: Audio braucht im Browser 1x Klick/Touch.",
-      video.width / 2,
+      videoW / 2,
       30
     );
   }
 }
 
-function drawTutorialOverlay() {
-  rectMode(CENTER);
-  noStroke();
-  fill(0, 0, 0, 180);
-  rect(video.width / 2, video.height / 2, video.width, video.height);
-
-  fill(255);
-  textAlign(CENTER, CENTER);
-  textSize(34);
-  text("Tutorial", video.width / 2, video.height / 2 - 110);
-
-  textSize(20);
-  text(
-    "2 offene Hände im selben Feld = Ton AN",
-    video.width / 2,
-    video.height / 2 - 30
-  );
-  text(
-    "1 geschlossene Hand im Feld = Ton AUS",
-    video.width / 2,
-    video.height / 2 + 10
-  );
-
-  fill(0, 255, 255, 200);
-  rect(video.width / 2, video.height / 2 + 90, video.width * 0.55, 48);
-  fill(0);
-  textSize(18);
-  text("Klick hier zum Start", video.width / 2, video.height / 2 + 90);
-}
-
 // Startet Tone.js, wenn die Maus gedrückt wird
 function mousePressed() {
-  if (tutorialActive) {
-    tutorialActive = false;
-    unlockAudio();
-    return;
-  }
-
-  unlockAudio();
+  if (sessionActive) void unlockAudio();
 }
 
 function touchStarted() {
-  if (tutorialActive) {
-    tutorialActive = false;
-    unlockAudio();
-    return false;
-  }
-
-  unlockAudio();
-  return false;
+  if (sessionActive) void unlockAudio();
 }
 
 //Leinwandgröße
 function windowResized() {
-  resizeCanvas(windowWidth, windowHeight);
+  const stage = document.getElementById("sampler-stage");
+  resizeCanvas(stage.clientWidth, stage.clientHeight);
 }
 
 function getRowBoundaries() {
@@ -345,11 +304,11 @@ function getRowBoundaries() {
   let accumulated = 0;
 
   ROW_HEIGHT_WEIGHTS.forEach((weight) => {
-    accumulated += weight * video.height;
+    accumulated += weight * videoH;
     boundaries.push(accumulated);
   });
 
-  boundaries[boundaries.length - 1] = video.height;
+  boundaries[boundaries.length - 1] = videoH;
   return boundaries;
 }
 
@@ -371,10 +330,9 @@ HAUPTTEIL
 
 //echte Hauptschleife
 function drawHands() {
-  const colWidth = video.width / numCols;
-  realTwoHands = false;
+  const colWidth = videoW / numCols;
 
-  let openHandsInfo = hands.map((hand, i) => {
+  const openHandsInfo = hands.map((hand) => {
     const { kp9, kp16, kp20 } = getKeyPoints(hand);
 
     fill(0, 255, 0);
@@ -390,34 +348,6 @@ function drawHands() {
     return { boxIndex, isHandOpen, kp20 };
   });
 
-  // Array zur Speicherung von kp20-Punkten aller Hände
-  let kp20Points = openHandsInfo.map((info) => info.kp20);
-
-  // Paare von kp20-Punkten vergleichen, euklidische Distanz verwenden
-  for (let i = 0; i < kp20Points.length; i++) {
-    for (let j = i + 1; j < kp20Points.length; j++) {
-      const kp20_1 = kp20Points[i];
-      const kp20_2 = kp20Points[j];
-
-      // Verwende die euklidische Distanz der kp20-Punkte
-      const distance = calculateDistance(kp20_1, kp20_2);
-
-      if (distance > DISTANCE_THRESHOLD) {
-        console.log(
-          `Hand ${i + 1} und Hand ${
-            j + 1
-          } sind weit genug voneinander entfernt.`
-        );
-        // Logik für ausreichend Entfernung
-        realTwoHands = true;
-      } else {
-        console.log(`Hand ${i + 1} und Hand ${j + 1} sind zu nah beieinander.`);
-        // Logik für zu geringe Entfernung
-        realTwoHands = false;
-      }
-    }
-  }
-
   let handsInBoxOpenHandCount = Array(numCols * numRows).fill(0);
   let handsInBoxClosedHandCount = Array(numCols * numRows).fill(0);
 
@@ -430,11 +360,10 @@ function drawHands() {
   });
 
   handsInBoxOpenHandCount.forEach((openCount, index) => {
+    const pair = openHandsInfo.filter((info) => info.boxIndex === index && info.isHandOpen);
     if (handsInBoxClosedHandCount[index] >= 1) {
-      //console.log(`One closed hand in box ${index}`);
       handleStopInstrument(index);
-    } else if (openCount === 2 && realTwoHands) {
-      //console.log(`Two open hands in box ${index}`);
+    } else if (openCount === 2 && calculateDistance(pair[0].kp20, pair[1].kp20) > DISTANCE_THRESHOLD) {
       handleStartInstrument(index);
     }
   });
@@ -503,7 +432,7 @@ function getKeyPoints(hand) {
 
 //Grid zeichnen
 function drawGrid() {
-  const colWidth = video.width / numCols;
+  const colWidth = videoW / numCols;
   const rowBoundaries = getRowBoundaries();
 
   stroke(255, 255, 255, 77); // Farbe der Linien
@@ -516,15 +445,15 @@ function drawGrid() {
 
     if (i === 2) {
       line(x, 0, x, rowBoundaries[1]);
-      line(x, rowBoundaries[2], x, video.height);
+      line(x, rowBoundaries[2], x, videoH);
     } else {
-      line(x, 0, x, video.height);
+      line(x, 0, x, videoH);
     }
   }
 
   // Horizontale Linien zeichnen
   for (let j = 1; j < numRows; j++) {
-    line(0, rowBoundaries[j], video.width, rowBoundaries[j]);
+    line(0, rowBoundaries[j], videoW, rowBoundaries[j]);
   }
 
   drawingContext.setLineDash([]);
@@ -601,6 +530,7 @@ function handleInstrument(instrumentParts, action) {
 
 //herausfinden was gestartet werden soll
 function handleStartInstrument(index) {
+  if (!sessionActive) return;
   if (actionBlocked[index]) {
     console.log(`Aktion für Feld ${index} derzeit blockiert.`);
     return;
@@ -673,10 +603,13 @@ function handleStartInstrument(index) {
     default:
       break;
   }
+  updateSamplerPads();
 }
 
 // //herausfinden was gestoppt werden soll
 function handleStopInstrument(index) {
+  if (!sessionActive) return;
+  if (index !== 7 && backgroundColors[index] !== GREEN) return;
   backgroundColors[index] = RED;
 
   temporarilyBlockActions(index, 2000);
@@ -743,6 +676,7 @@ function handleStopInstrument(index) {
     default:
       break;
   }
+  updateSamplerPads();
 }
 
 /*

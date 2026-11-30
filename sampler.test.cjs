@@ -1,0 +1,60 @@
+const assert = require("node:assert/strict");
+const { test } = require("node:test");
+const { readFileSync } = require("node:fs");
+const { join } = require("node:path");
+const vm = require("node:vm");
+
+test("open hands must belong to the same field and have sufficient separation; a fist stops that field", () => {
+  const context = vm.createContext({
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    document: { addEventListener() {}, querySelectorAll: () => [] },
+    console, setTimeout: () => 1,
+    fill() {}, noStroke() {}, ellipse() {},
+    constrain: (value, min, max) => Math.min(max, Math.max(min, value)),
+  });
+  vm.runInContext(readFileSync(join(__dirname, "sketch.js"), "utf8"), context);
+  vm.runInContext(`
+    sessionActive = true;
+    const part = { state: "stopped", start() { this.state = "started"; }, stop() { this.state = "stopped"; } };
+    instruments = { kickParts: [part] };
+    function hand(x, open) {
+      return { keypoints: Array.from({ length: 21 }, (_, index) =>
+        ({ x, y: index === 16 ? (open ? 20 : 100) : 70 })) };
+    }
+    hands = [hand(30, true)];
+    drawHands();
+  `, context);
+  assert.equal(vm.runInContext("visualStates.kick.active", context), false);
+  vm.runInContext("hands = [hand(30, true), hand(50, true)]; drawHands()", context);
+  assert.equal(vm.runInContext("visualStates.kick.active", context), false);
+  vm.runInContext("hands = [hand(30, true), hand(230, true)]; drawHands()", context);
+  assert.equal(vm.runInContext("visualStates.kick.active", context), false);
+  vm.runInContext("hands = [hand(30, true), hand(120, true), hand(300, true)]; drawHands()", context);
+  assert.equal(vm.runInContext("visualStates.kick.active", context), true, "A third hand elsewhere must not invalidate the pair.");
+  vm.runInContext("hands = [hand(70, false)]; drawHands()", context);
+  assert.equal(vm.runInContext("visualStates.kick.active", context), false);
+  assert.equal(vm.runInContext("instruments.kickParts[0].state", context), "stopped");
+});
+
+test("all nine visual layers render and reduced-motion geometry remains static across beats", () => {
+  const window = {};
+  vm.runInNewContext(readFileSync(join(__dirname, "visuals.js"), "utf8"), { window });
+  const states = Object.fromEntries(["kick", "kickDrop", "tom", "snare", "lead", "closedHat", "openHat", "bongo", "fill"]
+    .map((key) => [key, { intensity: 1 }]));
+  function render(beat, reduced) {
+    const commands = [];
+    const ctx = new Proxy({}, {
+      get: (_, method) => (...args) => {
+        commands.push([method, ...args]);
+        if (method === "createRadialGradient") return { addColorStop() {} };
+      },
+      set: () => true,
+    });
+    window.drawSamplerVisuals(ctx, states, beat, 640, 480, reduced);
+    return commands;
+  }
+  assert.notDeepEqual(render(0, false), render(1, false));
+  assert.deepEqual(render(0, true), render(3, true));
+  assert.ok(render(0, false).some(([method]) => method === "ellipse"));
+  assert.ok(render(0, false).some(([method]) => method === "lineTo"));
+});
