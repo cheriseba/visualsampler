@@ -166,7 +166,8 @@ function setup() {
     if (index !== 7) button.setAttribute("aria-pressed", "false");
     button.addEventListener("click", () => {
       if (backgroundColors[index] === GREEN || index === 7) handleStopInstrument(index);
-      else { actionBlocked[index] = false; handleStartInstrument(index); }
+      else if (actionBlocked[index]) samplerStatus("Nach dem Stoppen kurz warten, bevor derselbe Klang wieder startet.");
+      else handleStartInstrument(index);
       updateSamplerPads();
     });
     pads.append(button);
@@ -516,7 +517,9 @@ function handleInstrument(instrumentParts, action) {
     action === "start" &&
     instrumentParts[currentPatternIndex].state !== "started"
   ) {
-    instrumentParts[currentPatternIndex].start(0);
+    const stepDuration = Tone.Time("16n").toSeconds();
+    const nextStep = (Math.floor(Tone.Transport.seconds / stepDuration) + 1) * stepDuration;
+    instrumentParts[currentPatternIndex].start(nextStep);
   }
 
   // Stoppt das Instrument
@@ -730,11 +733,7 @@ function setupInstruments() {
     }
   }
 
-  Tone.Transport.start();
-  console.log(
-    "Sound setup complete. Transport started at BPM:",
-    Tone.Transport.bpm.value
-  );
+  console.log("Sound setup complete. BPM:", Tone.Transport.bpm.value);
 }
 
 //Kick Muster

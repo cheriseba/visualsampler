@@ -17,13 +17,14 @@ test("open hands must belong to the same field and have sufficient separation; a
     window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
     document: { addEventListener() {}, querySelectorAll: () => [] },
     console, setTimeout: () => 1,
+    Tone: { Transport: { seconds: 4.2 }, Time: () => ({ toSeconds: () => .125 }) },
     fill() {}, noStroke() {}, ellipse() {},
     constrain: (value, min, max) => Math.min(max, Math.max(min, value)),
   });
   vm.runInContext(readFileSync(join(__dirname, "sketch.js"), "utf8"), context);
   vm.runInContext(`
     sessionActive = true;
-    const part = { state: "stopped", start() { this.state = "started"; }, stop() { this.state = "stopped"; } };
+    const part = { state: "stopped", start(time) { this.state = "started"; this.startTime = time; }, stop() { this.state = "stopped"; } };
     instruments = { kickParts: [part] };
     function hand(x, open) {
       return { keypoints: Array.from({ length: 21 }, (_, index) =>
@@ -39,6 +40,7 @@ test("open hands must belong to the same field and have sufficient separation; a
   assert.equal(vm.runInContext("visualStates.kick.active", context), false);
   vm.runInContext("hands = [hand(30, true), hand(120, true), hand(300, true)]; drawHands()", context);
   assert.equal(vm.runInContext("visualStates.kick.active", context), true, "A third hand elsewhere must not invalidate the pair.");
+  assert.equal(vm.runInContext("instruments.kickParts[0].startTime", context), 4.25, "Late-activated loops start on the next grid step, not at transport zero.");
   vm.runInContext("hands = [hand(70, false)]; drawHands()", context);
   assert.equal(vm.runInContext("visualStates.kick.active", context), false);
   assert.equal(vm.runInContext("instruments.kickParts[0].state", context), "stopped");
