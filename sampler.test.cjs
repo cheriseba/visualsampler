@@ -60,6 +60,7 @@ test("all nine visual layers render and reduced-motion geometry remains static a
       },
       set: () => true,
     });
+
     window.drawSamplerVisuals(ctx, states, beat, 640, 480, reduced);
     return commands;
   }
@@ -67,4 +68,17 @@ test("all nine visual layers render and reduced-motion geometry remains static a
   assert.deepEqual(render(0, true), render(3, true));
   assert.ok(render(0, false).some(([method]) => method === "ellipse"));
   assert.ok(render(0, false).some(([method]) => method === "lineTo"));
+});
+
+test("expired audio ticks are dropped after main-thread stalls rather than restarted simultaneously", () => {
+  const starts = [];
+  const context = vm.createContext({
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    document: { addEventListener() {} },
+    Tone: { immediate: () => 10 },
+    player: { start: (...args) => starts.push(args) },
+  });
+  vm.runInContext(readFileSync(join(__dirname, "sketch.js"), "utf8"), context);
+  vm.runInContext("playSample(player, 9); playSample(player, 10); playSample(player, 10.2, 0, 3)", context);
+  assert.deepEqual(starts, [[10.2, 0, 3]]);
 });

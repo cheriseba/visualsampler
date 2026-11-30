@@ -2,6 +2,9 @@
 
 Gestengesteuerter p5.js-/Tone.js-Sampler mit lokaler ml5-Handerkennung.
 Die Samples und Klangmuster bleiben erhalten.
+Beim Einschalten beginnt ein Loop am nächsten Sechzehntel. Sollte die
+Handerkennung den Hauptthread kurz blockieren, werden bereits verpasste
+Audio-Ticks übersprungen, statt sie gleichzeitig nachzuholen.
 
 ## Bedienung
 

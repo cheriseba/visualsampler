@@ -737,6 +737,11 @@ function setupInstruments() {
 }
 
 //Kick Muster
+function playSample(player, time, ...playback) {
+  // Handerkennung kann den Hauptthread blockieren: verpasste Ticks nicht geballt nachholen.
+  if (time > Tone.immediate()) player.start(time, ...playback);
+}
+
 function setupKickInstruments() {
   // Verwende Tone.Player mit Envelopes
   let Kick = new Tone.Player({
@@ -762,13 +767,13 @@ function setupKickInstruments() {
   const KickPattern1 = new Tone.Loop((time) => {
     KickPattern1Notes.forEach((play, index) => {
       if (play === 1) {
-        Kick.start(time + index * Tone.Time("16n"));
+        playSample(Kick, time + index * Tone.Time("16n"));
       }
     });
 
     BassPattern1Notes.forEach((play, index) => {
       if (play === 1) {
-        Bass.start(time + index * Tone.Time("16n"));
+        playSample(Bass, time + index * Tone.Time("16n"));
       }
     });
   }, "1m"); // Wiederholungsrate
@@ -786,7 +791,7 @@ function setupKickDropInstruments() {
   let kickDropParts = [];
 
   const kickDropPattern1 = new Tone.Loop((time) => {
-    kickDrop.start(time);
+    playSample(kickDrop, time);
   }, "8n");
 
   kickDropParts.push(kickDropPattern1);
@@ -811,7 +816,7 @@ function setupTomInstruments() {
   const TomPattern1 = new Tone.Loop((time) => {
     TomPattern1Notes.forEach((play, index) => {
       if (play === 1) {
-        Tom.start(time + index * Tone.Time("16n"));
+        playSample(Tom, time + index * Tone.Time("16n"));
       }
     });
   }, "1m"); // Wiederholungsrate
@@ -829,7 +834,7 @@ function setupSnareInstruments() {
   let SnareParts = [];
 
   const SnarePattern1 = new Tone.Loop((time) => {
-    Snare.start(time);
+    playSample(Snare, time);
   }, "2n");
 
   SnareParts.push(SnarePattern1);
@@ -845,7 +850,7 @@ function setupClosedHatInstruments() {
   let ClosedHatParts = [];
 
   const ClosedHatPattern1 = new Tone.Loop((time) => {
-    ClosedHat.start(time);
+    playSample(ClosedHat, time);
   }, "16n");
 
   ClosedHatParts.push(ClosedHatPattern1);
@@ -869,7 +874,7 @@ function setupOpenHatInstruments() {
   const OpenHatPattern1 = new Tone.Loop((time) => {
     OpenHatPattern1Notes.forEach((play, index) => {
       if (play === 1) {
-        OpenHat.start(time + index * Tone.Time("16n"));
+        playSample(OpenHat, time + index * Tone.Time("16n"));
       }
     });
   }, "1m"); // Wiederholungsrate
@@ -887,7 +892,7 @@ function setupBongoInstruments() {
   let BongoParts = [];
 
   const BongoPattern1 = new Tone.Loop((time) => {
-    Bongo.start(time);
+    playSample(Bongo, time);
   }, "1n");
 
   BongoParts.push(BongoPattern1);
@@ -910,7 +915,7 @@ function setupLeadInstruments() {
   let LeadParts = [];
 
   const LeadPattern1 = new Tone.Loop((time) => {
-    Lead.start(time, 0, Lead.buffer.duration); // Spiele das komplette Sample ab
+    playSample(Lead, time, 0, Lead.buffer.duration); // Spiele das komplette Sample ab
   }, "4m"); // Überprüfe, ob 1m den gewünschten Effekt hat
 
   LeadParts.push(LeadPattern1);
@@ -926,7 +931,7 @@ function setupFillInstruments() {
   let FillParts = [];
 
   const FillPattern1 = new Tone.Loop((time) => {
-    Fill.start(time);
+    playSample(Fill, time);
   }, "1n");
 
   FillParts.push(FillPattern1);
