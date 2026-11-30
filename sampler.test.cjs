@@ -1,8 +1,16 @@
 const assert = require("node:assert/strict");
 const { test } = require("node:test");
-const { readFileSync } = require("node:fs");
+const { readFileSync, readdirSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
+
+test("sample references use exact filename casing on case-sensitive web hosts", () => {
+  const files = new Set(readdirSync(join(__dirname, "samples")));
+  const source = readFileSync(join(__dirname, "sketch.js"), "utf8");
+  for (const [, filename] of source.matchAll(/["']samples\/([^"']+)["']/g)) {
+    assert.ok(files.has(filename), `Sample missing or incorrectly capitalized: ${filename}`);
+  }
+});
 
 test("open hands must belong to the same field and have sufficient separation; a fist stops that field", () => {
   const context = vm.createContext({

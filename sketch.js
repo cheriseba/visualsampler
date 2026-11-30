@@ -741,7 +741,7 @@ function setupInstruments() {
 function setupKickInstruments() {
   // Verwende Tone.Player mit Envelopes
   let Kick = new Tone.Player({
-    url: "samples/kick.wav",
+    url: "samples/Kick.wav",
     fadeIn: 0.01, // sanfter Einblendeffekt
     fadeOut: 0.01, // sanfter Ausblendeffekt
   }).toDestination();
@@ -781,7 +781,7 @@ function setupKickInstruments() {
 
 //Kick Übergang Muster
 function setupKickDropInstruments() {
-  let kickDrop = new Tone.Player("samples/kick.wav").toDestination();
+  let kickDrop = new Tone.Player("samples/Kick.wav").toDestination();
 
   kickDrop.volume.value = -15;
   let kickDropParts = [];
