@@ -214,7 +214,7 @@ async function startSampler(useCamera) {
     stopSampler();
     console.error("Visualsampler konnte nicht starten:", error);
     samplerStatus(useCamera
-      ? "Kamera oder Audio nicht verfügbar. Berechtigung prüfen oder ohne Kamera spielen."
+      ? "Kamera, Audio oder Samples nicht verfügbar. Berechtigung prüfen und erneut versuchen."
       : "Audio oder Samples konnten nicht geladen werden. Bitte erneut versuchen.", true);
   } finally {
     if (version === sessionVersion || !sessionActive) {
@@ -252,8 +252,8 @@ function stopSampler() {
 
 window.addEventListener("pagehide", stopSampler);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopSampler(); });
-window.addEventListener("error", () => samplerStatus("Das Programm konnte nicht vollständig geladen werden. Bitte neu laden oder separat öffnen.", true));
-window.addEventListener("unhandledrejection", () => samplerStatus("Ein benötigter Dienst ist nicht verfügbar. Bitte neu laden oder separat öffnen.", true));
+window.addEventListener("error", () => samplerStatus("Das Programm konnte nicht vollständig geladen werden. Bitte neu laden.", true));
+window.addEventListener("unhandledrejection", () => samplerStatus("Ein benötigter Dienst ist nicht verfügbar. Bitte neu laden.", true));
 
 //Hauptschleife
 function draw() {

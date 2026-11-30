@@ -11,12 +11,20 @@ button { padding: 10px 14px; border: 1px solid #6beed6; border-radius: 9px; back
 button:disabled { opacity: .5; cursor: wait; }
 button[aria-pressed="true"] { background: #6beed6; color: #080b1b; box-shadow: 0 0 16px #6beed633; }
 button:focus-visible, summary:focus-visible { outline: 3px solid #ff9acf; outline-offset: 3px; }
+#sampler-camera svg { display: none; }
 #sampler-status { position: fixed; bottom: 38px; left: 0; right: 0; min-height: 38px; padding: 4px 10px; background: #11182a; font-size: 11px; }
 #sampler-status[data-error="true"] { color: #ffb6cf; }
 #sampler-controls { position: fixed; bottom: 0; left: 0; right: 0; z-index: 3; background: #11182a; border-top: 1px solid #365064; font-size: 12px; }
 #sampler-controls summary { cursor: pointer; padding: 9px 10px; }
 #sampler-pads { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; padding: 8px; max-height: 40vh; overflow-y: auto; }
 #sampler-pads button { min-width: 0; padding: 8px 4px; font-size: 11px; }
+.portfolio .standalone-only { display: none !important; }
+.portfolio #sampler-stage, .portfolio #sampler-start { inset: 0; }
+.portfolio #sampler-start { background: transparent; }
+.portfolio #sampler-camera { display: grid; place-items: center; width: 84px; height: 84px; padding: 20px; border-radius: 50%; }
+.portfolio #sampler-camera svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.6; }
+.portfolio #sampler-status:not([data-error="true"]) { width: 1px; height: 1px; min-height: 0; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.portfolio #sampler-status[data-error="true"] { bottom: 8px; left: 8px; right: 8px; padding: 8px 12px; border: 1px solid #ffb6cf; border-radius: 8px; z-index: 4; }
 @media (max-height: 330px) {
     #sampler-start { gap: 6px; justify-content: flex-start; }
     #sampler-start p { font-size: 11px; }

@@ -18,6 +18,11 @@ Audio-Ticks übersprungen, statt sie gleichzeitig nachzuholen.
 Kamera und Ton brauchen HTTPS oder localhost sowie eine bewusste Benutzeraktion.
 Im iframe muss der einbettende Ursprung `allow="camera; autoplay"` erlauben.
 Im Portfolio startet das Programm zusammen mit einem separaten Anleitungsfenster.
+Mit `?portfolio=1` füllt die Leinwand die gesamte Programmfläche. Vor dem Start
+erscheint nur ein Kamera-Symbol für die Video-/Audiofreigabe; Anweisungstexte,
+manuelle Klangbuttons und normale Statusmeldungen sind dort ausgeblendet.
+Fehler bleiben sichtbar. Die Standalone-Ansicht ohne diesen Parameter behält
+ihre Anleitung und alternative Klangbuttons. Mikrofonzugriff ist nicht nötig.
 Minimieren/Schließen entlädt dort das Programm; das Wiederöffnen startet eine neue
 Session. Das Programm lädt p5.js, ml5, Tone.js und Erkennungsmodelle über deren
 externe Quellen. Es werden keine Aufnahmen gespeichert oder hochgeladen.
