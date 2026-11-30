@@ -52,12 +52,17 @@ let sessionVersion = 0;
 let cameraStream;
 let detectingHands = false;
 let handModelReady = false;
+let awaitingAudio = false;
 const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 function samplerStatus(message, error = false) {
   const status = document.getElementById("sampler-status");
   status.textContent = message;
   status.dataset.error = String(error);
+}
+
+function cameraPrompt(message) {
+  document.getElementById("sampler-permission").textContent = message;
 }
 
 function createInitialVisualStates() {
@@ -108,12 +113,15 @@ function drawInstrumentAnimations() {
 }
 
 async function unlockAudio() {
-  if (START) {
+  const version = sessionVersion;
+  if (START && Tone.getContext().state === "running") {
     return true;
   }
+  START = false;
 
   try {
     await Tone.start();
+    if (version !== sessionVersion) return false;
     START = true;
     console.log("Audio aktiviert.");
     return true;
@@ -174,28 +182,47 @@ function setup() {
   });
   noLoop();
   new ResizeObserver(windowResized).observe(stage);
+  if (document.documentElement.classList.contains("portfolio") && !document.hidden) void startSampler(true);
 }
 
 async function startSampler(useCamera) {
+  if (awaitingAudio) {
+    try {
+      await unlockAudio();
+    } catch (error) {
+      console.error("Audiofreigabe fehlgeschlagen:", error);
+      samplerStatus("Ton konnte nicht freigegeben werden. Bitte erneut klicken.", true);
+    }
+    return;
+  }
   const version = ++sessionVersion;
   const startButtons = [...document.querySelectorAll("#sampler-start button")];
   startButtons.forEach((button) => { button.disabled = true; });
   samplerStatus(useCamera ? "Kamera wird angefragt …" : "Klänge werden geladen …");
   try {
-    await unlockAudio();
+    const cameraReady = useCamera
+      ? navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: videoW, height: videoH } }).then((stream) => {
+        if (version !== sessionVersion) { stream.getTracks().forEach((track) => track.stop()); return; }
+        cameraStream = stream;
+        if (!START) cameraPrompt("Zum Spielen klicken");
+      })
+      : Promise.resolve();
+    awaitingAudio = true;
+    document.getElementById("sampler-camera").disabled = false;
+    await Promise.all([unlockAudio(), cameraReady]);
     if (version !== sessionVersion) return;
+    awaitingAudio = false;
+    startButtons.forEach((button) => { button.disabled = true; });
+    cameraPrompt("Klänge werden geladen …");
     if (!instruments) setupInstruments();
     await Tone.loaded();
     if (version !== sessionVersion) return;
     if (useCamera) {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: "user", width: videoW, height: videoH } });
-      if (version !== sessionVersion) { stream.getTracks().forEach((track) => track.stop()); return; }
-      cameraStream = stream;
       video = createVideo([]);
       video.size(videoW, videoH);
       video.elt.muted = true;
       video.elt.playsInline = true;
-      video.elt.srcObject = stream;
+      video.elt.srcObject = cameraStream;
       video.hide();
       await video.elt.play();
       if (version !== sessionVersion) return;
@@ -217,7 +244,8 @@ async function startSampler(useCamera) {
       ? "Kamera, Audio oder Samples nicht verfügbar. Berechtigung prüfen und erneut versuchen."
       : "Audio oder Samples konnten nicht geladen werden. Bitte erneut versuchen.", true);
   } finally {
-    if (version === sessionVersion || !sessionActive) {
+    if (version === sessionVersion) {
+      awaitingAudio = false;
       document.getElementById("sampler-demo").disabled = false;
       document.getElementById("sampler-camera").disabled = !handModelReady;
     }
@@ -232,6 +260,7 @@ function updateSamplerPads() {
 
 function stopSampler() {
   sessionVersion++;
+  awaitingAudio = false;
   sessionActive = false;
   hands = [];
   if (detectingHands) handpose.detectStop();
@@ -245,6 +274,9 @@ function stopSampler() {
   Tone.Transport.stop();
   noLoop();
   document.getElementById("sampler-start").hidden = false;
+  document.getElementById("sampler-demo").disabled = false;
+  document.getElementById("sampler-camera").disabled = !handModelReady;
+  cameraPrompt("Kamera freigeben, um zu spielen");
   document.querySelectorAll("[data-instrument]").forEach((button) => { button.disabled = true; });
   updateSamplerPads();
   samplerStatus("Pausiert. Kamera und Ton sind aus. Zum Weiterspielen neu starten.");

@@ -82,3 +82,67 @@ test("expired audio ticks are dropped after main-thread stalls rather than resta
   vm.runInContext("playSample(player, 9); playSample(player, 10); playSample(player, 10.2, 0, 3)", context);
   assert.deepEqual(starts, [[10.2, 0, 3]]);
 });
+
+function startupContext({ getUserMedia, startAudio }) {
+  const elements = new Map(["sampler-camera", "sampler-demo", "sampler-permission", "sampler-start", "sampler-status"]
+    .map((id) => [id, { dataset: {}, disabled: false, textContent: "", hidden: false }]));
+  const context = vm.createContext({
+    window: { matchMedia: () => ({ matches: false }), addEventListener() {} },
+    document: {
+      addEventListener() {}, getElementById: (id) => elements.get(id),
+      querySelectorAll: () => [],
+    },
+    navigator: { mediaDevices: { getUserMedia } },
+    Tone: {
+      start: startAudio, loaded: async () => {}, getContext: () => ({ state: "running" }),
+      Destination: { mute: true }, Transport: { start() {}, stop() {} },
+    },
+    createVideo: () => ({ size() {}, hide() {}, remove() {}, elt: { play: async () => {} } }),
+    loop() {}, noLoop() {}, console,
+  });
+  vm.runInContext(readFileSync(join(__dirname, "sketch.js"), "utf8"), context);
+  vm.runInContext("handModelReady = true; handpose = {detectStart() {}, detectStop() {}}; setupInstruments = () => {instruments = {}}; stopAllInstruments = () => {}", context);
+  return { context, elements };
+}
+
+test("camera permission is requested while audio awaits a gesture; a click resumes the same startup without a second camera request", async () => {
+  let audioCalls = 0;
+  let cameraCalls = 0;
+  let resumeAudio;
+  const blockedAudio = new Promise((resolve) => { resumeAudio = resolve; });
+  const { context, elements } = startupContext({
+    getUserMedia: async () => { cameraCalls++; return { getTracks: () => [] }; },
+    startAudio: () => {
+      audioCalls++;
+      if (audioCalls > 1) resumeAudio();
+      return blockedAudio;
+    },
+  });
+  const starting = vm.runInContext("startSampler(true)", context);
+  await Promise.resolve();
+  await Promise.resolve();
+  assert.equal(cameraCalls, 1);
+  assert.equal(elements.get("sampler-permission").textContent, "Zum Spielen klicken");
+  assert.equal(elements.get("sampler-camera").disabled, false);
+  await vm.runInContext("startSampler(true)", context);
+  await starting;
+  assert.equal(cameraCalls, 1);
+  assert.equal(vm.runInContext("sessionActive", context), true);
+  assert.equal(elements.get("sampler-start").hidden, true);
+});
+
+test("a camera grant arriving after stop releases its tracks instead of restarting the sampler", async () => {
+  let grantCamera;
+  let stopped = 0;
+  const { context } = startupContext({
+    getUserMedia: () => new Promise((resolve) => { grantCamera = resolve; }),
+    startAudio: async () => {},
+  });
+  const starting = vm.runInContext("startSampler(true)", context);
+  vm.runInContext("stopSampler()", context);
+  grantCamera({ getTracks: () => [{ stop() { stopped++; } }] });
+  await starting;
+  assert.equal(stopped, 1);
+  assert.equal(vm.runInContext("sessionActive", context), false);
+  assert.equal(vm.runInContext("cameraStream == null", context), true);
+});
